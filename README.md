@@ -166,6 +166,11 @@ per-user rate limits. That gap is stated plainly in `docs/security.md`.
 │       ├── repository.ts           DynamoDB access
 │       └── validation.ts           Validation and safety heuristics
 ├── test/                           155 Jest tests (unit + CDK assertions)
+├── terraform/                      Equivalent infrastructure defined in Terraform
+│   ├── *.tf                        Provider, variables, resources, outputs
+│   └── README.md                   Terraform-specific usage and divergences from the CDK stack
+├── scripts/
+│   └── build-lambda.mjs            esbuild bundling for the Terraform configuration
 ├── evaluation/
 │   ├── cases.json                  13 scored evaluation cases
 │   ├── scorer.ts                   Deterministic per-dimension scoring
@@ -290,6 +295,42 @@ Deployment requires permissions to create the resources listed in section 4, plu
 `bedrock:CreateGuardrail` if `enableGuardrail` is true. If your account cannot create
 guardrails, deploy with `-c enableGuardrail=false`; application-level validation is
 unaffected.
+
+## 9a. Terraform deployment (alternative IaC)
+
+The same infrastructure is also defined in Terraform, under [`terraform/`](terraform/),
+as a second, independently verified implementation of the design against the same
+account. It does not replace the CDK stack above, both exist side by side so the
+same service can be provisioned, reviewed and diffed with either tool.
+
+```bash
+npm ci                   # from the repository root
+npm run build:lambda      # bundles both handlers into dist/ with esbuild,
+                          # Terraform has no equivalent of NodejsFunction's
+                          # automatic bundling, so this runs it by hand
+
+cd terraform
+terraform init
+terraform plan
+terraform apply
+```
+
+Every variable has the same name and default as the matching `cdk.json` context key
+from section 7, and is overridden the same way:
+
+```bash
+terraform plan -var="environment_name=staging" -var="bedrock_model_id=amazon.nova-lite-v1:0"
+```
+
+Outputs match the CDK stack's `CfnOutput`s: `api_base_url`, `generate_endpoint`,
+`request_table_name`, `generate_function_name`, `bedrock_model_id`, `bedrock_mode` and
+`guardrail_enabled`. See [`terraform/README.md`](terraform/README.md) for what is
+intentionally not identical between the two implementations (state tracking in
+particular, do not deploy both into the same account and `environment_name` at once).
+
+Validated locally with `terraform validate` and a dry `terraform plan` against the
+bundled Lambda archives; both ran clean. A full `terraform apply` has not been run
+against a live AWS account.
 
 ## 10. API usage
 
@@ -619,3 +660,4 @@ The full reflection is in `docs/professional-reflection.md`.
 | `docs/uts-a3-goal4-verification-coverage-summary.md` | 8-section A3 P4 summary: goal, implemented components, verification method, actual results, evidence links, limitations, decisions, future validation plan |
 | `docs/local-validation-guide.md` | How to reproduce every test locally with zero AWS cost, including the DynamoDB Local setup and its safety design |
 | `docs/local-evaluation-report.md` | Pass/Fail/Skip evaluation summary produced entirely without a real AWS account |
+| `terraform/README.md` | Terraform-specific usage, the Lambda bundling pre-step, and divergences from the CDK stack |

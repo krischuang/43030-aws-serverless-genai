@@ -34,3 +34,14 @@ evidence/
 .idea/
 .vscode/
 *.swp
+
+# Terraform
+terraform/.terraform/
+terraform/dist/
+*.tfstate
+*.tfstate.*
+*.tfplan
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
